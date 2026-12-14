@@ -1,4 +1,2 @@
 # Minimum Python version: Python 3.10+
-# No external third-party packages are required right now; the app uses only
-# Python standard library modules (tkinter, sqlite3, csv, hashlib, hmac, pathlib).
-# A future UI polish phase may add an optional theming library here.
+ttkbootstrap>=2.2.0

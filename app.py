@@ -1,28 +1,42 @@
+from __future__ import annotations
+
 import csv
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
+import ttkbootstrap as tb
 
 import database
 
-APP_TITLE = "📦 Gestion d'Inventaire - Boutique"
-MAIN_GEOMETRY = "1000x680"
-PRODUCT_FORM_GEOMETRY = "400x350"
-SUMMARY_GEOMETRY = "350x240"
-SELL_GEOMETRY = "350x220"
-SALES_HISTORY_GEOMETRY = "800x400"
+THEME_NAME = "cosmo"
+FONT_FAMILY = "Segoe UI"
 
-BG_COLOR = "#f2f4f7"
-HEADING_BG_COLOR = "#007acc"
-HEADING_FG_COLOR = "white"
-PROFIT_FG_COLOR = "#155724"
-LOW_BG_COLOR = "#fff3cd"
-CRITICAL_BG_COLOR = "#f8d7da"
-OK_BG_COLOR = "#d4edda"
+APP_TITLE = "📦 Gestion d'Inventaire - Boutique"
+MAIN_GEOMETRY = "1120x720"
+MAIN_MIN_WIDTH = 920
+MAIN_MIN_HEIGHT = 600
+PRODUCT_FORM_GEOMETRY = "440x380"
+PRODUCT_FORM_MIN_WIDTH = 400
+PRODUCT_FORM_MIN_HEIGHT = 340
+SUMMARY_GEOMETRY = "420x300"
+SELL_GEOMETRY = "380x250"
+SALES_HISTORY_GEOMETRY = "880x440"
+SALES_HISTORY_MIN_WIDTH = 700
+SALES_HISTORY_MIN_HEIGHT = 340
 
 CURRENCY = "MAD"
 OUT_OF_STOCK_THRESHOLD = 0
 LOW_STOCK_THRESHOLD = 10
 EMPTY_TABLE_TAG = "empty"
+
+STATUS_OK_LABEL = "✅ OK"
+STATUS_LOW_LABEL = "⚠️ Faible"
+STATUS_CRITICAL_LABEL = "❌ Rupture"
+
+ROW_COLORS = {
+    "ok": ("#def7ec", "#03543f"),
+    "low": ("#fef3c7", "#92400e"),
+    "critical": ("#fde8e8", "#9b1c1c"),
+}
 
 PRODUCT_FORM_LABELS = [
     "Nom du produit *",
@@ -32,10 +46,43 @@ PRODUCT_FORM_LABELS = [
     "Prix unitaire (vente)",
     "Prix d'achat",
 ]
-PRODUCT_CSV_HEADERS = ["ID", "Nom", "Code", "Catégorie", "Quantité", "Prix", "Valeur Totale"]
-SALES_CSV_HEADERS = ["ID", "ID Produit", "Nom", "Quantité", "Prix Unitaire", "Total", "Date Vente"]
-SALES_HISTORY_COLUMNS = ("id", "produit_id", "nom", "quantite", "prix_unitaire", "total", "date_vente")
-SALES_HISTORY_HEADINGS = ["ID", "ID Produit", "Nom", "Quantité", "Prix U", "Total", "Date"]
+PRODUCT_CSV_HEADERS = [
+    "ID",
+    "Nom",
+    "Code",
+    "Catégorie",
+    "Quantité",
+    "Prix",
+    "Valeur Totale",
+    "Statut",
+]
+SALES_CSV_HEADERS = [
+    "ID",
+    "ID Produit",
+    "Nom",
+    "Quantité",
+    "Prix Unitaire",
+    "Total",
+    "Date Vente",
+]
+SALES_HISTORY_COLUMNS = (
+    "id",
+    "produit_id",
+    "nom",
+    "quantite",
+    "prix_unitaire",
+    "total",
+    "date_vente",
+)
+SALES_HISTORY_HEADINGS = [
+    "ID",
+    "ID Produit",
+    "Nom",
+    "Quantité",
+    "Prix U",
+    "Total",
+    "Date",
+]
 
 
 def _write_csv(file_path: str, headers: list[str], rows: list[tuple | list]) -> None:
@@ -47,35 +94,124 @@ def _write_csv(file_path: str, headers: list[str], rows: list[tuple | list]) -> 
             writer.writerow(row)
 
 
-def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
-    """Initialize the database and configure the main Tkinter inventory window."""
+def _get_stock_status(quantity: int) -> tuple[str, str]:
+    """Return (row_tag, display_label) for a given product stock quantity."""
+    if quantity == OUT_OF_STOCK_THRESHOLD:
+        return "critical", STATUS_CRITICAL_LABEL
+    if quantity <= LOW_STOCK_THRESHOLD:
+        return "low", STATUS_LOW_LABEL
+    return "ok", STATUS_OK_LABEL
+
+
+def _create_dashboard_card(
+    parent: tk.Misc,
+    title: str,
+    bootstyle: str,
+) -> tuple[tb.Labelframe, tb.Label, tb.Label]:
+    """Create a polished KPI card with a primary metric label and a muted subtitle."""
+    card = tb.Labelframe(parent, text=f" {title} ", padding=(14, 10), bootstyle=bootstyle)
+    value_label = tb.Label(
+        card,
+        text="--",
+        font=(FONT_FAMILY, 16, "bold"),
+        bootstyle=bootstyle,
+    )
+    value_label.pack(anchor="w")
+    subtitle_label = tb.Label(
+        card,
+        text="",
+        font=(FONT_FAMILY, 9),
+        bootstyle="secondary",
+    )
+    subtitle_label.pack(anchor="w", pady=(4, 0))
+    return card, value_label, subtitle_label
+
+
+def launch_app(root: tb.Window | tk.Tk | None = None, start_mainloop: bool = True) -> tb.Window | tk.Tk:
+    """Initialize the database and configure the main themed Tkinter inventory window."""
     database.connect()
 
     if root is None:
-        root = tk.Tk()
+        root = tb.Window(title=APP_TITLE, themename=THEME_NAME)
+    else:
+        root.title(APP_TITLE)
 
     def on_close() -> None:
         root.quit()
         root.destroy()
 
-    root.title(APP_TITLE)
     root.geometry(MAIN_GEOMETRY)
+    root.minsize(MAIN_MIN_WIDTH, MAIN_MIN_HEIGHT)
     root.resizable(True, True)
-    root.configure(bg=BG_COLOR)
     root.protocol("WM_DELETE_WINDOW", on_close)
 
-    # === Style ===
-    style = ttk.Style()
-    style.theme_use("clam")
-    style.configure("Treeview", rowheight=28, font=("Segoe UI", 10))
-    style.configure(
-        "Treeview.Heading",
-        font=("Segoe UI", 11, "bold"),
-        background=HEADING_BG_COLOR,
-        foreground=HEADING_FG_COLOR,
+    style = tb.Style.get_instance()
+    style.configure("Treeview", rowheight=30, font=(FONT_FAMILY, 10))
+    style.configure("Treeview.Heading", font=(FONT_FAMILY, 10, "bold"))
+
+    container = tb.Frame(root, padding=16)
+    container.pack(fill="both", expand=True)
+
+    # === Header ===
+    header_frame = tb.Frame(container)
+    header_frame.pack(fill="x", pady=(0, 12))
+
+    tb.Label(
+        header_frame,
+        text=APP_TITLE,
+        font=(FONT_FAMILY, 16, "bold"),
+        bootstyle="primary",
+    ).pack(side="left")
+
+    stock_alert_label = tb.Label(
+        header_frame,
+        text="🔔 Alertes stock : 0",
+        font=(FONT_FAMILY, 10, "bold"),
+        bootstyle="danger",
     )
-    style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=6)
-    style.configure("TLabel", background=BG_COLOR, font=("Segoe UI", 10))
+    stock_alert_label.pack(side="right", anchor="center")
+
+    # === Dashboard Cards ===
+    cards_frame = tb.Frame(container)
+    cards_frame.pack(fill="x", pady=(0, 14))
+    cards_frame.columnconfigure((0, 1, 2), weight=1, uniform="dashboard_card")
+
+    card_value, card_value_metric, card_value_sub = _create_dashboard_card(
+        cards_frame, "Valeur totale du stock", "primary"
+    )
+    card_value.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+
+    card_profit, card_profit_metric, card_profit_sub = _create_dashboard_card(
+        cards_frame, "Profit réel sur ventes", "success"
+    )
+    card_profit.grid(row=0, column=1, sticky="nsew", padx=4)
+
+    card_alerts, card_alerts_metric, card_alerts_sub = _create_dashboard_card(
+        cards_frame, "Alertes stock", "warning"
+    )
+    card_alerts.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
+
+    # === Filter Toolbar ===
+    filter_frame = tb.Frame(container)
+    filter_frame.pack(fill="x", pady=(0, 10))
+
+    tb.Label(filter_frame, text="🔍 Rechercher :", font=(FONT_FAMILY, 10)).pack(side="left")
+    search_var = tk.StringVar()
+    search_entry = tb.Entry(filter_frame, width=30, textvariable=search_var)
+    search_entry.pack(side="left", padx=(6, 16))
+
+    tb.Label(filter_frame, text="Catégorie :", font=(FONT_FAMILY, 10)).pack(side="left")
+    category_combo = tb.Combobox(filter_frame, values=[], width=22, state="readonly")
+    category_combo.pack(side="left", padx=6)
+
+    # === Action Toolbar (Primary / Secondary / Danger) ===
+    actions_frame = tb.Frame(container)
+    actions_frame.pack(fill="x", pady=(0, 12))
+
+    left_actions = tb.Frame(actions_frame)
+    left_actions.pack(side="left")
+    right_actions = tb.Frame(actions_frame)
+    right_actions.pack(side="right")
 
     def get_selected_product() -> tuple | None:
         """Return the selected product values, ignoring empty placeholder rows."""
@@ -85,6 +221,35 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
         if EMPTY_TABLE_TAG in tree.item(selected[0], "tags"):
             return None
         return tuple(tree.item(selected[0])["values"])
+
+    def refresh_dashboard_cards() -> None:
+        """Update the three top KPI cards from current database totals."""
+        summary = database.get_inventory_summary()
+        all_products = database.fetch_products()
+
+        all_low = sum(
+            1 for p in all_products if OUT_OF_STOCK_THRESHOLD < p[4] <= LOW_STOCK_THRESHOLD
+        )
+        all_critical = sum(1 for p in all_products if p[4] == OUT_OF_STOCK_THRESHOLD)
+        alert_total = all_low + all_critical
+
+        card_value_metric.config(text=f"{summary['total_sale_value']:.2f} {CURRENCY}")
+        card_value_sub.config(text=f"Articles en stock : {summary['total_quantity']}")
+
+        card_profit_metric.config(text=f"{summary['real_profit']:.2f} {CURRENCY}")
+        card_profit_sub.config(
+            text=f"Valeur d'achat : {summary['total_purchase_value']:.2f} {CURRENCY}"
+        )
+
+        alert_style = "danger" if all_critical > 0 else ("warning" if all_low > 0 else "success")
+        card_alerts.configure(bootstyle=alert_style)
+        card_alerts_metric.configure(bootstyle=alert_style, text=f"{alert_total} produit(s)")
+        card_alerts_sub.config(text=f"Faible : {all_low}  |  Rupture : {all_critical}")
+
+        stock_alert_label.configure(
+            bootstyle="danger" if alert_total > 0 else "success",
+            text=f"🔔 Alertes stock : {alert_total}",
+        )
 
     def load_products() -> None:
         """Reload products from the database using current search and category filters."""
@@ -101,14 +266,12 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             cat_str = cat or ""
             valeur = qte * prix
 
-            if qte == OUT_OF_STOCK_THRESHOLD:
-                tag = "critical"
+            tag, status_label = _get_stock_status(qte)
+            if tag == "critical":
                 critical += 1
-            elif qte <= LOW_STOCK_THRESHOLD:
-                tag = "low"
+            elif tag == "low":
                 low += 1
             else:
-                tag = "ok"
                 ok += 1
 
             total += 1
@@ -116,7 +279,16 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             tree.insert(
                 "",
                 "end",
-                values=(pid, nom, code_str, cat_str, qte, f"{prix:.2f}", f"{valeur:.2f}"),
+                values=(
+                    pid,
+                    nom,
+                    code_str,
+                    cat_str,
+                    qte,
+                    f"{prix:.2f}",
+                    f"{valeur:.2f}",
+                    status_label,
+                ),
                 tags=(tag,),
             )
 
@@ -126,7 +298,7 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             tree.insert(
                 "",
                 "end",
-                values=("", "Aucun produit trouvé", "", "", "", "", ""),
+                values=("", "Aucun produit trouvé", "", "", "", "", "", ""),
                 tags=(EMPTY_TABLE_TAG,),
             )
 
@@ -134,7 +306,8 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
         label_low.config(text=f"Stock faible : {low}")
         label_critical.config(text=f"Rupture : {critical}")
         label_ok.config(text=f"Stock OK : {ok}")
-        stock_alert_label.config(text=f"🔔 Alertes stock : {low + critical}")
+
+        refresh_dashboard_cards()
 
     def open_product_modal(
         title: str,
@@ -143,22 +316,26 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
         on_submit,
         initial_values: list | None = None,
     ) -> None:
-        """Open a modal form window for adding or editing a product."""
-        win = tk.Toplevel(root)
+        """Open a themed modal dialog for adding or editing a product."""
+        win = tb.Toplevel(master=root)
         win.title(title)
         win.geometry(PRODUCT_FORM_GEOMETRY)
+        win.minsize(PRODUCT_FORM_MIN_WIDTH, PRODUCT_FORM_MIN_HEIGHT)
         win.resizable(True, True)
-        win.configure(bg=BG_COLOR)
+        win.transient(root)
         win.grab_set()
 
-        form = ttk.Frame(win, padding=10)
-        form.pack(pady=10, fill="both", expand=True)
+        form = tb.Frame(win, padding=18)
+        form.pack(fill="both", expand=True)
+        form.columnconfigure(1, weight=1)
 
         entries = []
         for i, label in enumerate(PRODUCT_FORM_LABELS):
-            ttk.Label(form, text=label).grid(row=i, column=0, sticky="w", pady=6)
-            entry = ttk.Entry(form, width=35)
-            entry.grid(row=i, column=1, pady=6)
+            tb.Label(form, text=label, font=(FONT_FAMILY, 10)).grid(
+                row=i, column=0, sticky="w", pady=7, padx=(0, 12)
+            )
+            entry = tb.Entry(form, width=32)
+            entry.grid(row=i, column=1, sticky="ew", pady=7)
             if initial_values is not None:
                 entry.insert(0, initial_values[i])
             entries.append(entry)
@@ -199,7 +376,13 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             entry.bind("<Return>", lambda _event: save())
             entry.bind("<KP_Enter>", lambda _event: save())
 
-        ttk.Button(win, text=button_text, command=save).pack(pady=10)
+        btn_bar = tb.Frame(form)
+        btn_bar.grid(row=len(PRODUCT_FORM_LABELS), column=0, columnspan=2, sticky="e", pady=(14, 0))
+        tb.Button(btn_bar, text="Annuler", bootstyle="secondary", command=win.destroy).pack(
+            side="left", padx=(0, 8)
+        )
+        tb.Button(btn_bar, text=button_text, bootstyle="primary", command=save).pack(side="left")
+
         entry_nom.focus_set()
 
     def open_add_window() -> None:
@@ -218,7 +401,7 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             messagebox.showwarning("Aucune sélection", "Veuillez sélectionner un produit à modifier.")
             return
 
-        pid, nom, code, cat, qte, prix, _ = item
+        pid, nom, code, cat, qte, prix, _, _ = item
         prix_achat = database.get_prix_achat(pid)
         open_product_modal(
             title="✏️ Modifier le Produit",
@@ -249,29 +432,46 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
         """Display global stock totals, inventory value, and realized profit."""
         summary = database.get_inventory_summary()
 
-        win = tk.Toplevel(root)
+        win = tb.Toplevel(master=root)
         win.title("📊 Résumé")
         win.geometry(SUMMARY_GEOMETRY)
         win.resizable(False, False)
+        win.transient(root)
         win.grab_set()
-        win.configure(bg=BG_COLOR)
 
-        ttk.Label(win, text="Résumé Global", font=("Segoe UI", 12, "bold")).pack(pady=10)
-        ttk.Label(win, text=f"Articles en stock : {summary['total_quantity']}").pack(pady=5)
-        ttk.Label(
-            win,
+        body = tb.Frame(win, padding=20)
+        body.pack(fill="both", expand=True)
+
+        tb.Label(body, text="Résumé Global", font=(FONT_FAMILY, 13, "bold"), bootstyle="primary").pack(
+            pady=(0, 12)
+        )
+
+        stats_frame = tb.Labelframe(body, text=" Synthèse ", padding=12, bootstyle="info")
+        stats_frame.pack(fill="x", pady=(0, 14))
+
+        tb.Label(
+            stats_frame,
+            text=f"Articles en stock : {summary['total_quantity']}",
+            font=(FONT_FAMILY, 10),
+        ).pack(anchor="w", pady=3)
+        tb.Label(
+            stats_frame,
             text=f"Valeur de vente stock : {summary['total_sale_value']:.2f} {CURRENCY}",
-        ).pack(pady=5)
-        ttk.Label(
-            win,
+            font=(FONT_FAMILY, 10),
+        ).pack(anchor="w", pady=3)
+        tb.Label(
+            stats_frame,
             text=f"Valeur d'achat stock : {summary['total_purchase_value']:.2f} {CURRENCY}",
-        ).pack(pady=5)
-        ttk.Label(
-            win,
+            font=(FONT_FAMILY, 10),
+        ).pack(anchor="w", pady=3)
+        tb.Label(
+            stats_frame,
             text=f"💰 Profit RÉEL sur ventes : {summary['real_profit']:.2f} {CURRENCY}",
-            foreground=PROFIT_FG_COLOR,
-        ).pack(pady=5)
-        ttk.Button(win, text="Fermer", command=win.destroy).pack(pady=10)
+            font=(FONT_FAMILY, 10, "bold"),
+            bootstyle="success",
+        ).pack(anchor="w", pady=(6, 2))
+
+        tb.Button(body, text="Fermer", bootstyle="secondary", command=win.destroy).pack(pady=(4, 0))
 
     def export_to_csv() -> None:
         """Export currently displayed products to a CSV file, excluding empty placeholders."""
@@ -298,23 +498,31 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             messagebox.showwarning("Sélection requise", "Veuillez sélectionner un produit à vendre.")
             return
 
-        pid, nom, _, _, qte, _, _ = item
+        pid, nom, _, _, qte, _, _, _ = item
 
-        win = tk.Toplevel(root)
+        win = tb.Toplevel(master=root)
         win.title(f"Vente - {nom}")
         win.geometry(SELL_GEOMETRY)
         win.resizable(False, False)
-        win.configure(bg=BG_COLOR)
+        win.transient(root)
         win.grab_set()
 
-        ttk.Label(win, text=f"Produit : {nom}").pack(pady=10)
-        ttk.Label(win, text=f"Stock actuel : {qte}").pack(pady=5)
+        body = tb.Frame(win, padding=20)
+        body.pack(fill="both", expand=True)
 
-        ttk.Label(win, text="Quantité à vendre :").pack(pady=(15, 5))
-        qty_entry = ttk.Entry(win, width=20)
-        qty_entry.pack()
+        tb.Label(body, text=f"Produit : {nom}", font=(FONT_FAMILY, 11, "bold")).pack(anchor="w")
+        tb.Label(
+            body,
+            text=f"Stock actuel : {qte}",
+            font=(FONT_FAMILY, 10),
+            bootstyle="secondary",
+        ).pack(anchor="w", pady=(4, 14))
 
-        def confirm_sale() -> None:
+        tb.Label(body, text="Quantité à vendre :", font=(FONT_FAMILY, 10)).pack(anchor="w")
+        qty_entry = tb.Entry(body, width=24)
+        qty_entry.pack(fill="x", pady=(6, 16))
+
+        def confirm_sale(_event: tk.Event | None = None) -> None:
             try:
                 qty_sold = int(qty_entry.get().strip())
             except ValueError:
@@ -341,7 +549,19 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
                 f"{qty_sold} unité(s) de '{nom}' vendue(s). Stock mis à jour.",
             )
 
-        ttk.Button(win, text="💰 Confirmer la vente", command=confirm_sale).pack(pady=20)
+        qty_entry.bind("<Return>", confirm_sale)
+        qty_entry.bind("<KP_Enter>", confirm_sale)
+
+        btn_bar = tb.Frame(body)
+        btn_bar.pack(fill="x")
+        tb.Button(btn_bar, text="Annuler", bootstyle="secondary", command=win.destroy).pack(
+            side="left"
+        )
+        tb.Button(btn_bar, text="💰 Confirmer la vente", bootstyle="success", command=confirm_sale).pack(
+            side="right"
+        )
+
+        qty_entry.focus_set()
 
     def export_sales_to_csv() -> None:
         """Export recorded sales history to a CSV file."""
@@ -382,29 +602,59 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
             messagebox.showwarning("Alerte Stock", message)
 
     def open_sales_history_window() -> None:
-        """Display recorded sales in a modal table with CSV export."""
-        win = tk.Toplevel(root)
-        win.title("🧾 Historique des Ventes")
-        win.geometry(SALES_HISTORY_GEOMETRY)
-        win.resizable(True, True)
-        win.configure(bg=BG_COLOR)
-        win.grab_set()
-
-        history_tree = ttk.Treeview(win, columns=SALES_HISTORY_COLUMNS, show="headings", height=20)
-        history_tree.pack(fill="both", expand=True, padx=10, pady=10)
-
-        for col, head in zip(SALES_HISTORY_COLUMNS, SALES_HISTORY_HEADINGS):
-            history_tree.heading(col, text=head)
-            history_tree.column(col, anchor="center")
-
+        """Display recorded sales in a themed modal table with CSV export."""
         sales = [sale[:7] for sale in database.fetch_sales(descending=True)]
         if not sales:
             messagebox.showinfo("Vide", "Aucune vente enregistrée.")
-            win.destroy()
             return
 
+        win = tb.Toplevel(master=root)
+        win.title("🧾 Historique des Ventes")
+        win.geometry(SALES_HISTORY_GEOMETRY)
+        win.minsize(SALES_HISTORY_MIN_WIDTH, SALES_HISTORY_MIN_HEIGHT)
+        win.resizable(True, True)
+        win.transient(root)
+        win.grab_set()
+
+        body = tb.Frame(win, padding=14)
+        body.pack(fill="both", expand=True)
+
+        table_container = tb.Frame(body)
+        table_container.pack(fill="both", expand=True)
+
+        history_tree = tb.Treeview(
+            table_container,
+            columns=SALES_HISTORY_COLUMNS,
+            show="headings",
+            height=18,
+            bootstyle="primary",
+        )
+        scrollbar = tb.Scrollbar(table_container, orient="vertical", command=history_tree.yview)
+        history_tree.configure(yscrollcommand=scrollbar.set)
+        history_tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        col_configs = {
+            "id": ("center", 55, False),
+            "produit_id": ("center", 80, False),
+            "nom": ("w", 210, True),
+            "quantite": ("e", 85, False),
+            "prix_unitaire": ("e", 100, False),
+            "total": ("e", 105, False),
+            "date_vente": ("center", 160, False),
+        }
+        for col, head in zip(SALES_HISTORY_COLUMNS, SALES_HISTORY_HEADINGS):
+            anchor, width, stretch = col_configs[col]
+            history_tree.heading(col, text=head, anchor=anchor)
+            history_tree.column(col, anchor=anchor, width=width, stretch=stretch)
+
         for sale in sales:
-            history_tree.insert("", "end", values=sale)
+            sid, pid, nom, qte, prix_u, total, date_v = sale
+            history_tree.insert(
+                "",
+                "end",
+                values=(sid, pid, nom, qte, f"{prix_u:.2f}", f"{total:.2f}", date_v),
+            )
 
         def export_history() -> None:
             file_path = filedialog.asksaveasfilename(
@@ -414,79 +664,104 @@ def launch_app(root: tk.Tk | None = None, start_mainloop: bool = True) -> tk.Tk:
                 _write_csv(file_path, SALES_HISTORY_HEADINGS, sales)
                 messagebox.showinfo("Exporté", "Historique exporté avec succès.")
 
-        ttk.Button(win, text="📁 Exporter CSV", command=export_history).pack(pady=(0, 10))
+        footer = tb.Frame(body)
+        footer.pack(fill="x", pady=(10, 0))
+        tb.Button(
+            footer, text="📁 Exporter CSV", bootstyle="outline-secondary", command=export_history
+        ).pack(side="right")
 
-    # === Top Frame ===
-    top_frame = ttk.Frame(root, padding=10)
-    top_frame.pack(fill="x")
-
-    ttk.Label(top_frame, text="🔍 Rechercher :").pack(side="left")
-    search_var = tk.StringVar()
-    search_entry = ttk.Entry(top_frame, width=30, textvariable=search_var)
-    search_entry.pack(side="left", padx=5)
+    # Bind search and category filter events
     search_var.trace_add("write", lambda *_args: load_products())
-
-    ttk.Label(top_frame, text="Catégorie :").pack(side="left", padx=(20, 0))
-    category_combo = ttk.Combobox(top_frame, values=[], width=20, state="readonly")
-    category_combo.pack(side="left", padx=5)
     category_combo.bind("<<ComboboxSelected>>", lambda _event: load_products())
 
-    ttk.Button(top_frame, text="🛒 Vendre", command=open_sell_window).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="➕ Ajouter", command=open_add_window).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="🗑 Supprimer", command=delete_selected_product).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="✏️ Modifier", command=open_edit_window).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="📊 Résumé", command=show_inventory_summary).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="📁 Exporter CSV", command=export_to_csv).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="🧾 Exporter Ventes", command=export_sales_to_csv).pack(side="right", padx=5)
-    ttk.Button(top_frame, text="🧾 Historique des Ventes", command=open_sales_history_window).pack(side="right", padx=5)
-
-    # === Alert Frame ===
-    alert_frame = ttk.Frame(root, padding=(10, 0))
-    alert_frame.pack(fill="x")
-
-    stock_alert_label = ttk.Label(
-        alert_frame,
-        text="🔔 Alertes stock : 0",
-        foreground="red",
-        font=("Segoe UI", 10, "bold"),
+    # Primary actions (left)
+    tb.Button(left_actions, text="🛒 Vendre", bootstyle="success", command=open_sell_window).pack(
+        side="left", padx=(0, 8)
     )
-    stock_alert_label.pack(anchor="e", padx=(10, 10), pady=(0, 5))
+    tb.Button(left_actions, text="➕ Ajouter", bootstyle="primary", command=open_add_window).pack(
+        side="left", padx=(0, 8)
+    )
+
+    # Secondary & Danger actions (right)
+    tb.Button(
+        right_actions, text="✏️ Modifier", bootstyle="secondary", command=open_edit_window
+    ).pack(side="left", padx=(0, 8))
+    tb.Button(
+        right_actions, text="📊 Résumé", bootstyle="outline-primary", command=show_inventory_summary
+    ).pack(side="left", padx=(0, 8))
+    tb.Button(
+        right_actions,
+        text="🧾 Historique des Ventes",
+        bootstyle="outline-secondary",
+        command=open_sales_history_window,
+    ).pack(side="left", padx=(0, 8))
+    tb.Button(
+        right_actions,
+        text="📁 Exporter CSV",
+        bootstyle="outline-secondary",
+        command=export_to_csv,
+    ).pack(side="left", padx=(0, 8))
+    tb.Button(
+        right_actions,
+        text="🧾 Exporter Ventes",
+        bootstyle="outline-secondary",
+        command=export_sales_to_csv,
+    ).pack(side="left", padx=(0, 12))
+    tb.Button(
+        right_actions,
+        text="🗑 Supprimer",
+        bootstyle="danger",
+        command=delete_selected_product,
+    ).pack(side="left")
 
     # === Table Frame ===
-    table_frame = ttk.Frame(root, padding=(10, 5))
+    table_frame = tb.Frame(container)
     table_frame.pack(fill="both", expand=True)
 
-    columns = ("id", "nom", "code", "categorie", "quantite", "prix", "valeur")
-    tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=20)
-    tree.pack(fill="both", expand=True)
+    columns = ("id", "nom", "code", "categorie", "quantite", "prix", "valeur", "statut")
+    tree = tb.Treeview(
+        table_frame,
+        columns=columns,
+        show="headings",
+        height=18,
+        bootstyle="primary",
+    )
+    table_scroll = tb.Scrollbar(table_frame, orient="vertical", command=tree.yview)
+    tree.configure(yscrollcommand=table_scroll.set)
+    tree.pack(side="left", fill="both", expand=True)
+    table_scroll.pack(side="right", fill="y")
 
+    column_specs = {
+        "id": ("ID", "center", 50, False),
+        "nom": ("Nom", "w", 210, True),
+        "code": ("Code", "w", 105, False),
+        "categorie": ("Catégorie", "w", 130, True),
+        "quantite": ("Quantité", "e", 90, False),
+        "prix": ("Prix (MAD)", "e", 105, False),
+        "valeur": ("Valeur (MAD)", "e", 120, False),
+        "statut": ("Statut", "center", 110, False),
+    }
     for col in columns:
-        tree.heading(col, text=col.capitalize())
-    tree.column("id", width=40, anchor="center")
-    tree.column("nom", width=150)
-    tree.column("code", width=100)
-    tree.column("categorie", width=120)
-    tree.column("quantite", width=80, anchor="center")
-    tree.column("prix", width=100, anchor="center")
-    tree.column("valeur", width=120, anchor="center")
+        heading_text, anchor, width, stretch = column_specs[col]
+        tree.heading(col, text=heading_text, anchor=anchor)
+        tree.column(col, anchor=anchor, width=width, stretch=stretch)
 
-    tree.tag_configure("low", background=LOW_BG_COLOR)
-    tree.tag_configure("critical", background=CRITICAL_BG_COLOR)
-    tree.tag_configure("ok", background=OK_BG_COLOR)
-    tree.tag_configure(EMPTY_TABLE_TAG, foreground="gray", font=("Segoe UI", 10, "italic"))
+    for tag, (bg, fg) in ROW_COLORS.items():
+        tree.tag_configure(tag, background=bg, foreground=fg)
+    tree.tag_configure(EMPTY_TABLE_TAG, foreground="#6c757d", font=(FONT_FAMILY, 10, "italic"))
 
-    # === Dashboard Summary ===
-    dashboard_frame = ttk.Frame(root, padding=(10, 5))
+    # === Footer Status Bar ===
+    dashboard_frame = tb.Frame(container, padding=(0, 10, 0, 0))
     dashboard_frame.pack(fill="x")
 
-    label_total = ttk.Label(dashboard_frame, text="Total produits : 0", foreground="black")
-    label_total.pack(side="left", padx=10)
-    label_low = ttk.Label(dashboard_frame, text="Stock faible : 0", foreground="#856404")
-    label_low.pack(side="left", padx=10)
-    label_critical = ttk.Label(dashboard_frame, text="Rupture : 0", foreground="#721c24")
-    label_critical.pack(side="left", padx=10)
-    label_ok = ttk.Label(dashboard_frame, text="Stock OK : 0", foreground=PROFIT_FG_COLOR)
-    label_ok.pack(side="left", padx=10)
+    label_total = tb.Label(dashboard_frame, text="Total produits : 0", font=(FONT_FAMILY, 10, "bold"))
+    label_total.pack(side="left", padx=(0, 16))
+    label_low = tb.Label(dashboard_frame, text="Stock faible : 0", bootstyle="warning")
+    label_low.pack(side="left", padx=(0, 16))
+    label_critical = tb.Label(dashboard_frame, text="Rupture : 0", bootstyle="danger")
+    label_critical.pack(side="left", padx=(0, 16))
+    label_ok = tb.Label(dashboard_frame, text="Stock OK : 0", bootstyle="success")
+    label_ok.pack(side="left")
 
     # === Load Products Initially ===
     load_products()

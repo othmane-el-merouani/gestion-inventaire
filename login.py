@@ -4,12 +4,13 @@ import hashlib
 import hmac
 import secrets
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
+import ttkbootstrap as tb
 
-from app import launch_app
+from app import FONT_FAMILY, THEME_NAME, launch_app
 
 LOGIN_TITLE = "Connexion à l'inventaire"
-LOGIN_GEOMETRY = "350x200"
+LOGIN_GEOMETRY = "380x270"
 PBKDF2_ITERATIONS = 200_000
 SALT_BYTES = 16
 
@@ -45,9 +46,8 @@ def verify_credentials(username: str, password: str) -> bool:
 
 
 def launch_login() -> None:
-    """Display the login window and transition the single Tk root into the inventory app."""
-    root = tk.Tk()
-    root.title(LOGIN_TITLE)
+    """Display the themed login window and transition the single root into the inventory app."""
+    root = tb.Window(title=LOGIN_TITLE, themename=THEME_NAME)
     root.geometry(LOGIN_GEOMETRY)
     root.resizable(False, False)
 
@@ -57,7 +57,7 @@ def launch_login() -> None:
 
     root.protocol("WM_DELETE_WINDOW", on_close)
 
-    login_frame = ttk.Frame(root)
+    login_frame = tb.Frame(root, padding=24)
     login_frame.pack(fill="both", expand=True)
 
     def attempt_login(_event: tk.Event | None = None) -> None:
@@ -72,19 +72,31 @@ def launch_login() -> None:
             messagebox.showerror("Erreur", "Nom d'utilisateur ou mot de passe incorrect.")
             password_entry.focus_set()
 
-    ttk.Label(login_frame, text="Nom d'utilisateur").pack(pady=(20, 5))
-    username_entry = ttk.Entry(login_frame, width=30)
-    username_entry.pack()
+    tb.Label(
+        login_frame,
+        text="📦 Connexion à l'inventaire",
+        font=(FONT_FAMILY, 13, "bold"),
+        bootstyle="primary",
+    ).pack(pady=(0, 14))
+
+    tb.Label(login_frame, text="Nom d'utilisateur", font=(FONT_FAMILY, 10)).pack(anchor="w")
+    username_entry = tb.Entry(login_frame, width=34)
+    username_entry.pack(fill="x", pady=(4, 10))
     username_entry.bind("<Return>", attempt_login)
     username_entry.bind("<KP_Enter>", attempt_login)
 
-    ttk.Label(login_frame, text="Mot de passe").pack(pady=5)
-    password_entry = ttk.Entry(login_frame, width=30, show="*")
-    password_entry.pack()
+    tb.Label(login_frame, text="Mot de passe", font=(FONT_FAMILY, 10)).pack(anchor="w")
+    password_entry = tb.Entry(login_frame, width=34, show="*")
+    password_entry.pack(fill="x", pady=(4, 16))
     password_entry.bind("<Return>", attempt_login)
     password_entry.bind("<KP_Enter>", attempt_login)
 
-    ttk.Button(login_frame, text="Se connecter", command=attempt_login).pack(pady=15)
+    tb.Button(
+        login_frame,
+        text="Se connecter",
+        bootstyle="primary",
+        command=attempt_login,
+    ).pack(fill="x")
 
     username_entry.focus_set()
     root.mainloop()

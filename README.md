@@ -7,15 +7,16 @@ A lightweight desktop inventory and point-of-sale management application for a s
 - **Demo Authentication:** Local login screen (`login.py`) that verifies credentials with a salted `PBKDF2-HMAC-SHA256` hash and transitions directly into the main window in a single process.
 - **Product CRUD:** Add, edit, and delete products with name, reference code, category, stock quantity, selling price, and purchase price (`prix_achat`).
 - **Live Search & Category Filtering:** Case-insensitive live search by product name or code, combined with a category dropdown filter.
-- **Stock Alerts:** Color-coded product rows (green = OK, yellow = low stock `<= 10`, red = out of stock `0`), live alert counter, and startup low/out-of-stock notification popup.
+- **Stock Alerts & Status Badges:** Table rows display clear status badges (`✅ OK`, `⚠️ Faible`, `❌ Rupture`) with semantic row colors, alongside a top KPI dashboard and startup low/out-of-stock notification popup.
+- **Dashboard Summary Cards:** Top summary cards dynamically track total stock value, realized sales profit (`MAD`), and low/out-of-stock alert counts.
 - **Sales & Real Profit Snapshot:** Record sales that validate available stock, decrement product quantities, snapshot both selling price and purchase price per sale, and calculate realized profit in `MAD`.
 - **Inventory Summary & Sales History:** View total stock counts, inventory valuation (sale vs. purchase value), realized profit, and a newest-first sales history modal.
 - **CSV Exports:** Export filtered inventory products or recorded sales history to UTF-8 CSV files.
 
 ## Tech Stack
 
-- **Language:** Python 3.10+ (standard library only; no external packages required)
-- **GUI:** Tkinter / `ttk` (`clam` theme)
+- **Language:** Python 3.10+
+- **GUI:** Tkinter styled with `ttkbootstrap` (`cosmo` light theme, MIT license)
 - **Database:** SQLite (`sqlite3`, created automatically on first run)
 - **Testing:** `unittest` with isolated in-memory SQLite databases
 
@@ -39,7 +40,13 @@ gestion_inventaire/
 
 ## How to Run
 
-1. *(Optional)* Seed a fresh database with fictional boutique products and sample sales:
+1. Install dependencies before the first run (`ttkbootstrap`, MIT license):
+
+   ```powershell
+   pip install -r requirements.txt
+   ```
+
+2. *(Optional)* Seed a fresh database with fictional boutique products and sample sales:
 
    ```powershell
    python seed_demo.py
@@ -51,7 +58,7 @@ gestion_inventaire/
    python seed_demo.py --reset
    ```
 
-2. Start the application:
+3. Start the application:
 
    ```powershell
    python login.py
@@ -84,10 +91,8 @@ python -m unittest discover -s tests -v
 
 ## Screenshots
 
-*(Add screenshots to `docs/screenshots/` after running `python seed_demo.py --reset` and `python login.py`.)*
-
-### Login Window
-![Login Window](docs/screenshots/login.png)
+### Login Screen
+![Login Screen](docs/screenshots/login.png)
 
 ### Inventory Dashboard
 ![Inventory Dashboard](docs/screenshots/inventory.png)
@@ -95,5 +100,14 @@ python -m unittest discover -s tests -v
 ### Add Product Dialog
 ![Add Product Dialog](docs/screenshots/add-product.png)
 
+### Edit Product Dialog
+![Edit Product Dialog](docs/screenshots/edit-product.png)
+
+### Sell Product Dialog
+![Sell Product Dialog](docs/screenshots/sell-product.png)
+
 ### Sales History
 ![Sales History](docs/screenshots/sales-history.png)
+
+### Global Inventory & Profit Summary
+![Global Inventory & Profit Summary](docs/screenshots/summary.png)
